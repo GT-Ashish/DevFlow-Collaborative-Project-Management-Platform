@@ -12,12 +12,13 @@ router.get('/protected-resource', requireAuth, controller);
 
 - Header: `Authorization: Bearer <JWT>`
 - Signing algorithm: HS256 only.
-- `sub`: required canonical user ID.
+- `sub`: required canonical user ID; whitespace-only subjects are rejected.
 - `exp`: required expiration claim.
 - `orgId`: optional active-organization context only. It is not proof of
   authorization; every controller/service must re-check the user's membership
   and role in the database for the requested organization/resource.
-- Signing secret: `JWT_SECRET`, validated by the central environment schema.
+- Signing secret: `JWT_SECRET`, validated by the central environment schema
+  and required to contain at least 32 characters by the middleware.
 
 ## Request identity
 
@@ -34,8 +35,8 @@ After authentication, `req.user` has one shape:
 
 The middleware reloads the user from the database on every request. Missing
 users and users with `isActive === false` receive 401, so deactivation
-invalidates existing tokens immediately. The `isActive` check is forward
-compatible with the account-deactivation schema migration in PR #88.
+invalidates existing tokens immediately. The `isActive` check is
+forward-compatible with the account-deactivation schema migration in PR #88.
 
 ## Integration requirements for feature PRs
 
