@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  # Run CI on feature branches in the fork so the workflow can be validated
-  # before the first PR that introduces it is merged into the upstream default branch.
   push:
     branches:
       - "feature/issue-*"
@@ -46,8 +44,6 @@ jobs:
         with:
           node-version: 20
 
-      # Cache npm's download cache, not node_modules. The key follows all
-      # workspace manifests because this repository does not yet commit a lockfile.
       - name: Cache npm downloads
         uses: actions/cache@v5
         with:
@@ -65,7 +61,6 @@ jobs:
       - name: Validate Prisma schema
         run: npm run db:validate -w server
         env:
-          # Prisma validates the schema without opening a database connection.
           DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
 
       - name: Generate Prisma client
@@ -80,6 +75,9 @@ jobs:
 
       - name: Run backend tests
         run: npm run test -w server
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
+          JWT_SECRET: ${{ env.CI_JWT_SECRET }}
 
       - name: Build React client
         run: npm run build -w client
