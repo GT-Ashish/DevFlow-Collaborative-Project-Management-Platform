@@ -22,6 +22,20 @@ jobs:
     name: Backend checks, tests, Prisma validation, and frontend build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: devflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d devflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Check out repository
@@ -56,6 +70,11 @@ jobs:
 
       - name: Generate Prisma client
         run: npm run db:generate -w server
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
+
+      - name: Apply Prisma migrations to a clean PostgreSQL database
+        run: npx prisma migrate deploy --schema server/prisma/schema.prisma
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
 
