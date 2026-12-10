@@ -54,6 +54,11 @@ jobs:
           # Prisma validates the schema without opening a database connection.
           DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
 
+      - name: Generate Prisma client
+        run: npm run db:generate -w server
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
+
       - name: Run backend tests
         run: npm run test -w server
 
