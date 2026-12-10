@@ -73,11 +73,14 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
 
+      - name: Configure backend test environment
+        shell: bash
+        run: |
+          echo "DATABASE_URL=postgresql://ci:ci@localhost:5432/devflow?schema=public" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')" >> "$GITHUB_ENV"
+
       - name: Run backend tests
         run: npm run test -w server
-        env:
-          DATABASE_URL: postgresql://ci:ci@localhost:5432/devflow?schema=public
-          JWT_SECRET: ${{ env.CI_JWT_SECRET }}
 
       - name: Build React client
         run: npm run build -w client
