@@ -25,6 +25,13 @@ describe('shared JWT authentication contract', () => {
     assert.equal(result.res.body.code, 'UNAUTHENTICATED');
   });
 
+  it('rejects an undersized signing secret as a server configuration error', async () => {
+    const result = await invoke(createRequireAuth({ db: {}, getSecret: () => 'too-short' }), 'Bearer token');
+    assert.equal(result.res.statusCode, 200);
+    assert.equal(result.error.statusCode, 500);
+    assert.match(result.error.message, /sufficiently strong secret/);
+  });
+
   it('accepts HS256 token with sub and exp and attaches the canonical DB user', async () => {
     const user = { id: 'user-1', name: 'Ada', email: 'ada@example.test', isActive: true };
     const db = { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } };
@@ -42,6 +49,18 @@ describe('shared JWT authentication contract', () => {
 
   it('rejects tokens without an expiration claim', async () => {
     const token = jwt.sign({}, secret, { algorithm: 'HS256', subject: 'user-1' });
+    const result = await invoke(createRequireAuth({ db: { user: { findUnique: async () => ({ id: 'user-1' }) } }, getSecret: () => secret }), `Bearer ${token}`);
+    assert.equal(result.res.statusCode, 401);
+  });
+
+  it('rejects a whitespace-only subject', async () => {
+    const token = jwt.sign({}, secret, { algorithm: 'HS256', subject: '   ', expiresIn: '5m' });
+    const result = await invoke(createRequireAuth({ db: { user: { findUnique: async () => ({ id: '   ' }) } }, getSecret: () => secret }), `Bearer ${token}`);
+    assert.equal(result.res.statusCode, 401);
+  });
+
+  it('rejects tokens signed with an algorithm other than HS256', async () => {
+    const token = jwt.sign({}, secret, { algorithm: 'HS384', subject: 'user-1', expiresIn: '5m' });
     const result = await invoke(createRequireAuth({ db: { user: { findUnique: async () => ({ id: 'user-1' }) } }, getSecret: () => secret }), `Bearer ${token}`);
     assert.equal(result.res.statusCode, 401);
   });
