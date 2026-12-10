@@ -1,6 +1,8 @@
 import jwt from 'jsonwebtoken';
 import { prisma as defaultPrisma } from '../config/database.js';
 
+const MIN_JWT_SECRET_LENGTH = 32;
+
 function unauthorized(res, message = 'Authentication required') {
   return res.status(401).json({
     success: false,
@@ -26,12 +28,12 @@ function unauthorized(res, message = 'Authentication required') {
 export function createRequireAuth({ db = defaultPrisma, getSecret = () => process.env.JWT_SECRET } = {}) {
   return async function requireAuth(req, res, next) {
     const authorization = req.headers.authorization || '';
-    const match = authorization.match(/^Bearer\s+(\S+)$/i);
+    const match = authorization.match(/^Bearer\\s+(\\S+)$/i);
     if (!match) return unauthorized(res);
 
     const secret = getSecret();
-    if (typeof secret !== 'string' || secret.length === 0) {
-      const error = new Error('Server authentication is not configured');
+    if (typeof secret !== 'string' || secret.length < MIN_JWT_SECRET_LENGTH) {
+      const error = new Error('Server authentication is not configured with a sufficiently strong secret');
       error.statusCode = 500;
       return next(error);
     }
@@ -47,7 +49,7 @@ export function createRequireAuth({ db = defaultPrisma, getSecret = () => proces
       !payload ||
       typeof payload !== 'object' ||
       typeof payload.sub !== 'string' ||
-      payload.sub.length === 0 ||
+      payload.sub.trim().length === 0 ||
       !Number.isInteger(payload.exp)
     ) {
       return unauthorized(res, 'Invalid or expired authentication token');
@@ -63,7 +65,7 @@ export function createRequireAuth({ db = defaultPrisma, getSecret = () => proces
         id: user.id,
         name: user.name,
         email: user.email,
-        ...(typeof payload.orgId === 'string' && payload.orgId.length > 0
+        ...(typeof payload.orgId === 'string' && payload.orgId.trim().length > 0
           ? { organizationId: payload.orgId }
           : {})
       };
